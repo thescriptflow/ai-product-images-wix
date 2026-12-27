@@ -293,7 +293,7 @@ export const ProductsCollectionPage = () => {
     <CollectionPage>
       <CollectionPage.Header
         title={{
-          text: 'AI Product Images',
+          text: 'PA AI Image Generator',
           hideTotal: true,
           badges: [{ text: creditsLabel, skin: 'premium' }],
         }}
