@@ -186,13 +186,13 @@ export const ProductsCollectionPage = () => {
   const batchRef = useRef(false);
 
   useEffect(() => {
-    // Support live-chat widget (tawk.to) for PA AI Image Generator — per-app widget URL will replace this later.
+    // Support live-chat widget (tawk.to) for PA AI Image Generator (per-app widget).
     try {
       const w = window as any;
       if (!w.__paAiImageTawkLoaded && !document.querySelector('script[src*="embed.tawk.to"]')) {
         w.__paAiImageTawkLoaded = true;
         const s = document.createElement('script');
-        s.src = 'https://embed.tawk.to/6abc971a32cf3134411b51bd/1k3oasgek';
+        s.src = 'https://embed.tawk.to/6b30e3d7d37e0e441077d3a2/1karfk13j';
         s.async = true;
         s.charset = 'UTF-8';
         s.setAttribute('crossorigin', '*');
