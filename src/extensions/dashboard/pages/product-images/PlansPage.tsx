@@ -147,6 +147,9 @@ export const PlansPage = () => {
               );
             })}
             <Text size="small" secondary>
+              {catalog.gateVersion ?? 'gate marker missing (old backend)'} · access: {catalog.access ?? 'unknown'}
+            </Text>
+            <Text size="small" secondary>
               Choose plan opens the Wix pricing page in a new tab. Wix shows the final price and handles checkout. After you
               subscribe, come back and click Refresh.
             </Text>

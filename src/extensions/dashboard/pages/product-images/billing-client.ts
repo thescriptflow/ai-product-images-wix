@@ -1,4 +1,5 @@
 import { httpClient } from '@wix/essentials';
+import { planOffers } from '../../../billing/plans';
 
 export interface CreditPlanOffer {
   key: 'starter' | 'pro' | 'business';
@@ -71,7 +72,14 @@ export async function fetchBilling(): Promise<BillingCatalog> {
     balance: access === 'none' ? null : (raw.balance ?? null),
     subscription: access === 'none' ? null : (raw.subscription ?? null),
     currentPlan: access === 'none' ? null : (raw.currentPlan ?? null),
-    plans: raw.plans ?? [],
+    // Never render legacy plans from an old
+    // backend bundle: only the current paid catalog may reach the UI.
+    plans:
+      Array.isArray(raw.plans) &&
+      raw.plans.length === 3 &&
+      raw.plans.every((plan) => ['Starter', 'Pro', 'Business'].includes(plan.name))
+        ? raw.plans
+        : (planOffers({}) as CreditPlanOffer[]),
     upgradeUrl: raw.upgradeUrl ?? null,
     instanceId: raw.instanceId ?? null,
     access,
