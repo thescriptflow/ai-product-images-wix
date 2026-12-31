@@ -140,3 +140,13 @@ test('the upgrade link is the documented Wix pricing page URL', () => {
     'https://www.wix.com/apps/upgrade/daa76557-f2cc-4d12-8993-97f3a766f87a?appInstanceId=abc-123',
   );
 });
+
+test('ended trial grants nothing even if isFree stays false', () => {
+  const now = Date.UTC(2026, 2, 20);
+  const base = { packageName: '20-credits', billingCycle: 'MONTHLY', timeStamp: '2026-03-01T00:00:00Z' };
+  assert.deepEqual(subscriptionState({ isFree: false, billing: { ...base, freeTrialInfo: { status: 'IN_PROGRESS', endDate: '2026-03-08T00:00:00Z' } } }, now, {}), { kind: 'none' });
+  assert.deepEqual(subscriptionState({ isFree: false, billing: { ...base, freeTrialInfo: { status: 'ENDED', endDate: '2026-03-08T00:00:00Z' } } }, now, {}), { kind: 'none' });
+  const converted = subscriptionState({ isFree: false, billing: { ...base, expirationDate: '2026-04-01T00:00:00Z', freeTrialInfo: { status: 'ENDED', endDate: '2026-03-08T00:00:00Z' } } }, now, {});
+  assert.equal(converted.kind, 'active');
+  assert.equal(converted.trial, false);
+});

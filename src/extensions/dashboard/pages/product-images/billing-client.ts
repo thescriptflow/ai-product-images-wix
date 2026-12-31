@@ -35,6 +35,12 @@ export interface BillingCatalog {
   instanceId: string | null;
   planRequired: boolean;
   trial: boolean;
+  gateVersion?: string;
+  access?: 'paid' | 'trial' | 'none';
+  isFree?: boolean | null;
+  productId?: string | null;
+  trialStatus?: string | null;
+  trialEndDate?: string | null;
 }
 
 function endpointUrl(): string {
@@ -56,7 +62,22 @@ async function readError(response: Response): Promise<string> {
 export async function fetchBilling(): Promise<BillingCatalog> {
   const response = await httpClient.fetchWithAuth(endpointUrl());
   if (!response.ok) throw new Error(await readError(response));
-  return response.json() as Promise<BillingCatalog>;
+  const raw = (await response.json()) as Partial<BillingCatalog>;
+  // Fail closed on version skew: an old backend that does not send
+  // planRequired/access must never be read as "plan not required".
+  const access = raw.access === 'paid' || raw.access === 'trial' ? raw.access : 'none';
+  return {
+    ...raw,
+    balance: access === 'none' ? null : (raw.balance ?? null),
+    subscription: access === 'none' ? null : (raw.subscription ?? null),
+    currentPlan: access === 'none' ? null : (raw.currentPlan ?? null),
+    plans: raw.plans ?? [],
+    upgradeUrl: raw.upgradeUrl ?? null,
+    instanceId: raw.instanceId ?? null,
+    access,
+    trial: access === 'trial',
+    planRequired: !(raw.planRequired === false && access !== 'none'),
+  } as BillingCatalog;
 }
 
 /** Opens the Wix pricing page for this app in a new tab, as Wix requires. */

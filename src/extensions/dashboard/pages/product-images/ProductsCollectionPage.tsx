@@ -209,7 +209,7 @@ export const ProductsCollectionPage = () => {
     fetchBilling()
       .then((billing) => {
         if (!active) return;
-        setCreditsLabel(typeof billing.balance === 'number' ? `${billing.balance} credits` : 'Credits unavailable');
+        setCreditsLabel(typeof billing.balance === 'number' ? `${billing.balance} credits${billing.trial ? ' · trial' : ''}` : 'Credits unavailable');
       })
       .catch((error: unknown) => {
         console.error('Could not load credits', error);

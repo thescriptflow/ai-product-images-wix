@@ -67,14 +67,24 @@ export const GET: APIRoute = async () => {
     ? subscriptionState({ isFree: installed.isFree, billing: installed.billing }, Date.now(), env)
     : { kind: 'skip' as const, reason: 'instance unavailable' };
   const trial = state.kind === 'active' && state.trial;
+  const active = state.kind === 'active';
   return Response.json({
-    balance: account?.remaining ?? null,
-    subscription: account?.subscription ?? null,
+    // Diagnostic marker: screenshot must show gate-v3; missing marker means
+    // an old backend bundle is answering and the frontend must fail closed.
+    gateVersion: 'gate-v3-2026-12-31',
+    access: active ? (trial ? 'trial' : 'paid') : 'none',
+    isFree: installed?.isFree ?? null,
+    productId: billing?.packageName?.trim() || null,
+    trialStatus: billing?.freeTrialInfo?.status ?? null,
+    trialEndDate: billing?.freeTrialInfo?.endDate ?? null,
+    // Old free-credit balance must not look like access without a plan.
+    balance: active ? (account?.remaining ?? null) : null,
+    subscription: active ? (account?.subscription ?? null) : null,
     instanceId: instanceId || null,
     // Paid plans only: no plan and no trial means plan cards only.
     planRequired: state.kind !== 'active',
     trial,
-    currentPlan: paidProduct
+    currentPlan: active && paidProduct
       ? {
           productId: paidProduct,
           key: currentPlan?.key ?? null,

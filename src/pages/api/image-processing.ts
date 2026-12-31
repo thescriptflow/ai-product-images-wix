@@ -39,6 +39,11 @@ export const GET: APIRoute = async () => {
   const check = await checkCaller();
   if (!check.ok) return unauthorized(check.reason);
   try {
+    const installed = await siteFromInstance();
+    const state = subscriptionState({ isFree: installed.isFree, billing: installed.billing }, Date.now(), readEnv());
+    if (state.kind !== 'active') {
+      return Response.json({ error: 'Choose a plan to continue.' }, { status: 402 });
+    }
     return Response.json(await getCredits(check.siteId));
   } catch (error) {
     console.error('Could not read credits', error);

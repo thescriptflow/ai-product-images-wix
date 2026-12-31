@@ -239,6 +239,11 @@ export const OnboardingGate: FC<{ children: ReactNode }> = ({ children }) => {
                   </Button>
                 )}
               </div>
+              <div style={{ fontSize: 12, color: '#7a92a5', marginTop: 16 }}>
+                {catalog.gateVersion ?? 'gate marker missing (old backend)'} · access: {catalog.access ?? 'unknown'}
+                {catalog.productId ? ` · plan: ${catalog.productId}` : ''}
+                {catalog.trialStatus ? ` · trial: ${catalog.trialStatus}` : ''}
+              </div>
             </div>
           </Card.Content>
         </Card>

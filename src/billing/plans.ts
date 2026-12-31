@@ -150,7 +150,7 @@ export interface InstanceBilling {
   expirationDate?: Date | string | null;
   autoRenewing?: boolean | null;
   invoiceId?: string | null;
-  freeTrialInfo?: { status?: string | null } | null;
+  freeTrialInfo?: { status?: string | null; endDate?: Date | string | null } | null;
 }
 
 export type SubscriptionState =
@@ -198,7 +198,14 @@ export function subscriptionState(
   if (expires !== undefined && expires <= nowMs) return { kind: 'none' };
   const cycle = billing.billingCycle?.trim().toUpperCase() ?? '';
   if (!RECURRING.has(cycle)) return { kind: 'skip', reason: `billing cycle ${cycle || 'unknown'} is not a subscription` };
-  const trial = billing.freeTrialInfo?.status === 'IN_PROGRESS';
+  const trialStatus = billing.freeTrialInfo?.status?.trim().toUpperCase() ?? '';
+  const trialEnd = toMillis(billing.freeTrialInfo?.endDate);
+  const trial = trialStatus === 'IN_PROGRESS' && (trialEnd === undefined || trialEnd > nowMs);
+  // A trial record that is not in progress, with no future paid expiration,
+  // is an ended trial — never paid access. (Converted-to-paid has a future
+  // expirationDate and falls through as paid below.)
+  if (billing.freeTrialInfo && !trial && expires === undefined) return { kind: 'none' };
+  if (trialStatus === 'IN_PROGRESS' && trialEnd !== undefined && trialEnd <= nowMs) return { kind: 'none' };
   const plan = planByProductId(productId, env) ?? CREDIT_PLANS[CREDIT_PLANS.length - 1];
   const started = toMillis(billing.timeStamp);
   if (started === undefined) return { kind: 'skip', reason: 'the plan has no purchase time' };
@@ -209,7 +216,7 @@ export function subscriptionState(
       productId,
       cycleKey: `trial.${productId}.${started}`,
       periodStart: new Date(started).toISOString(),
-      periodEnd: new Date(started + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      periodEnd: new Date(trialEnd ?? started + 7 * 24 * 60 * 60 * 1000).toISOString(),
       autoRenewing: typeof billing.autoRenewing === 'boolean' ? billing.autoRenewing : null,
       invoiceId: billing.invoiceId?.trim() || null,
       billingCycle: cycle,
