@@ -188,7 +188,14 @@ export function subscriptionState(
 ): SubscriptionState {
   const billing = input.billing;
   const productId = billing?.packageName?.trim() ?? '';
-  if (input.isFree === true || !billing || !productId) return { kind: 'none' };
+  // isFree is ground truth and fail-closed: only an explicit isFree=false
+  // (paid plan or trial in progress) grants access. A missing/undefined
+  // isFree with a leftover package name must never open the dashboard.
+  if (input.isFree !== false || !billing || !productId) return { kind: 'none' };
+  // Plan/trial ended: an expired billing record grants nothing, even if a
+  // package name is still present.
+  const expires = toMillis(billing.expirationDate);
+  if (expires !== undefined && expires <= nowMs) return { kind: 'none' };
   const cycle = billing.billingCycle?.trim().toUpperCase() ?? '';
   if (!RECURRING.has(cycle)) return { kind: 'skip', reason: `billing cycle ${cycle || 'unknown'} is not a subscription` };
   const trial = billing.freeTrialInfo?.status === 'IN_PROGRESS';

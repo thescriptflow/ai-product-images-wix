@@ -94,8 +94,10 @@ export const OnboardingGate: FC<{ children: ReactNode }> = ({ children }) => {
         } catch {
           done = false;
         }
+        // No plan/trial: onboarding always shows, from the start, every
+        // time — including after a plan ends. Never an open dashboard.
         setShowOnboarding(!done || billing.planRequired);
-        setStep(!done ? 0 : 3);
+        setStep(0);
       })
       .catch((loadError: unknown) => {
         console.error('Could not load billing for plan gate', loadError);

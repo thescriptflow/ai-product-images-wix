@@ -115,6 +115,25 @@ test('free sites and one-time packs do not grant; unknown paid plans retain Busi
   }, now, {}).kind, 'skip');
 });
 
+test('fail-closed: missing isFree or expired plan grants nothing', () => {
+  const now = Date.UTC(2026, 2, 20);
+  const billing = { packageName: '60-credits', billingCycle: 'MONTHLY', timeStamp: '2026-03-01T00:00:00Z' };
+  // Leftover package name without explicit isFree=false: no access.
+  assert.deepEqual(subscriptionState({ billing }, now, {}), { kind: 'none' });
+  assert.deepEqual(subscriptionState({ isFree: null, billing }, now, {}), { kind: 'none' });
+  assert.deepEqual(subscriptionState({ isFree: true, billing }, now, {}), { kind: 'none' });
+  // Plan/trial ended (expiration in the past): no access.
+  assert.deepEqual(
+    subscriptionState({ isFree: false, billing: { ...billing, expirationDate: '2026-03-19T00:00:00Z' } }, now, {}),
+    { kind: 'none' },
+  );
+  // Same plan not yet expired: access retained.
+  assert.equal(
+    subscriptionState({ isFree: false, billing: { ...billing, expirationDate: '2026-04-01T00:00:00Z' } }, now, {}).kind,
+    'active',
+  );
+});
+
 test('the upgrade link is the documented Wix pricing page URL', () => {
   assert.equal(
     upgradeUrl('abc-123'),
