@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { auth } from '@wix/essentials';
 import { reconcileLatestPurchase, siteFromInstance, type InstalledApp } from '../../billing/purchases';
-import { planByProductId, planOffers, upgradeUrl } from '../../billing/plans';
+import { planByProductId, planOffers, subscriptionState, upgradeUrl } from '../../billing/plans';
 import { syncSiteSubscription } from '../../billing/subscription';
 import { getBalance, type CreditsAccount } from '../../image-processing/credits-client';
 import { readEnv } from '../../image-processing/service';
@@ -63,15 +63,23 @@ export const GET: APIRoute = async () => {
   const paidProduct = installed?.isFree === false ? billing?.packageName?.trim() || null : null;
   const currentPlan = planByProductId(paidProduct, env);
   const instanceId = installed?.instanceId ?? '';
+  const state = installed
+    ? subscriptionState({ isFree: installed.isFree, billing: installed.billing }, Date.now(), env)
+    : { kind: 'skip' as const, reason: 'instance unavailable' };
+  const trial = state.kind === 'active' && state.trial;
   return Response.json({
     balance: account?.remaining ?? null,
     subscription: account?.subscription ?? null,
+    instanceId: instanceId || null,
+    // Paid plans only: no plan and no trial means plan cards only.
+    planRequired: state.kind !== 'active',
+    trial,
     currentPlan: paidProduct
       ? {
           productId: paidProduct,
           key: currentPlan?.key ?? null,
           name: currentPlan?.name ?? paidProduct,
-          credits: currentPlan?.credits ?? null,
+          credits: trial ? 5 : (currentPlan?.credits ?? null),
           autoRenewing: typeof billing?.autoRenewing === 'boolean' ? billing.autoRenewing : null,
         }
       : null,

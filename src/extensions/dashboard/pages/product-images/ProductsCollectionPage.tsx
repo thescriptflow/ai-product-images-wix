@@ -21,6 +21,7 @@ import { usePatternsNavigate } from '@wix/patterns/router';
 import { CreditCard } from '@wix/wix-ui-icons-common';
 import { Sparkles } from '@wix/wix-ui-icons-common/lazy';
 import { fetchBilling } from './billing-client';
+import { VIEW_ONBOARDING_EVENT } from './OnboardingGate';
 import { defaultPrompt, fetchCredits, processProductImage } from './image-client';
 import {
   fetchProductsPage,
@@ -313,9 +314,18 @@ export const ProductsCollectionPage = () => {
             }}
           >
             <ReviewBox />
-            <Button skin="standard" size="medium" prefixIcon={<CreditCard />} onClick={() => navigate('/credits')}>
-              Plans &amp; credits
-            </Button>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <Button
+                skin="standard"
+                size="medium"
+                onClick={() => window.dispatchEvent(new Event(VIEW_ONBOARDING_EVENT))}
+              >
+                View onboarding
+              </Button>
+              <Button skin="standard" size="medium" prefixIcon={<CreditCard />} onClick={() => navigate('/credits')}>
+                Plans &amp; credits
+              </Button>
+            </div>
           </div>
         </Box>
         <Table

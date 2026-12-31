@@ -4,38 +4,45 @@
  *
  * Refill rule: each billing month the site gets its plan's credits. Unused
  * plan credits do not carry over; the next month resets them to the allowance.
- * Free credits and credits from the earlier one-time packs never expire.
+ * Paid plans only, no free plan. Trial grants 5 credits total, not the
+ * full monthly allowance. Legacy one-time pack credits never expire.
  */
 
 export const APP_ID = 'daa76557-f2cc-4d12-8993-97f3a766f87a';
 
+export const TRIAL_CREDITS = 5;
+
 export const CREDIT_PLANS = [
   {
-    key: '20',
-    credits: 20,
-    name: '20 Credits',
-    priceLabel: '$9.99/month',
+    key: 'starter',
+    credits: 40,
+    name: 'Starter',
+    priceLabel: '$4.49/month',
+    yearlyLabel: '$45.80/year (15% off)',
+    // Existing Dev Center product ID, reused so subscribers keep their plan.
     defaultProductId: '20-credits',
-    envNames: ['PLAN_20_PRODUCT_ID', 'CREDIT_PACK_20_PRODUCT_ID'],
-    benefits: ['20 credits every month', 'About 20 background edits or 10 AI scenes', 'Billed monthly by Wix. Cancel any time'],
+    envNames: ['PLAN_STARTER_PRODUCT_ID', 'PLAN_20_PRODUCT_ID', 'CREDIT_PACK_20_PRODUCT_ID'],
+    benefits: ['40 credits/month', 'All AI editing tools', 'Batch product editing', 'Up to 20 AI scenes'],
   },
   {
-    key: '60',
-    credits: 60,
-    name: '60 Credits',
-    priceLabel: '$24.99/month',
+    key: 'pro',
+    credits: 100,
+    name: 'Pro',
+    priceLabel: '$9.49/month',
+    yearlyLabel: '$96.80/year (15% off)',
     defaultProductId: '60-credits',
-    envNames: ['PLAN_60_PRODUCT_ID', 'CREDIT_PACK_60_PRODUCT_ID'],
-    benefits: ['60 credits every month', 'About 60 background edits or 30 AI scenes', 'Billed monthly by Wix. Cancel any time'],
+    envNames: ['PLAN_PRO_PRODUCT_ID', 'PLAN_60_PRODUCT_ID', 'CREDIT_PACK_60_PRODUCT_ID'],
+    benefits: ['100 credits/month', 'All AI editing tools', 'Batch product editing', 'Up to 50 AI scenes'],
   },
   {
-    key: '150',
-    credits: 150,
-    name: '150 Credits',
-    priceLabel: '$49.99/month',
+    key: 'business',
+    credits: 240,
+    name: 'Business',
+    priceLabel: '$19.49/month',
+    yearlyLabel: '$198.80/year (15% off)',
     defaultProductId: '150-credits',
-    envNames: ['PLAN_150_PRODUCT_ID', 'CREDIT_PACK_150_PRODUCT_ID'],
-    benefits: ['150 credits every month', 'About 150 background edits or 75 AI scenes', 'Billed monthly by Wix. Cancel any time'],
+    envNames: ['PLAN_BUSINESS_PRODUCT_ID', 'PLAN_150_PRODUCT_ID', 'CREDIT_PACK_150_PRODUCT_ID'],
+    benefits: ['240 credits/month', 'All AI editing tools', 'Batch product editing', 'Up to 120 AI scenes'],
   },
 ] as const;
 
@@ -48,6 +55,7 @@ export interface CreditPlanOffer {
   credits: number;
   name: string;
   priceLabel: string;
+  yearlyLabel: string;
   benefits: readonly string[];
   productId: string;
 }
@@ -79,6 +87,7 @@ export function planOffers(env: Env): CreditPlanOffer[] {
     credits: plan.credits,
     name: plan.name,
     priceLabel: plan.priceLabel,
+    yearlyLabel: plan.yearlyLabel,
     benefits: plan.benefits,
     productId: productIdForPlan(plan, env),
   }));
@@ -155,6 +164,8 @@ export type SubscriptionState =
       autoRenewing: boolean | null;
       invoiceId: string | null;
       billingCycle: string;
+      trial: boolean;
+      credits: number;
     }
   | { kind: 'none' }
   | { kind: 'skip'; reason: string };
@@ -165,7 +176,10 @@ const RECURRING = new Set(['MONTHLY', 'YEARLY', 'TWO_YEARS', 'THREE_YEARS', 'FOU
  * Turns the app instance billing info into the cycle to grant.
  * - Free instance or no plan: `none` (the credits API ends the plan once its paid month is over).
  * - Monthly or yearly plan: `active`, refilled every calendar month from the purchase time.
- * - Free trial in progress, a one-time purchase, or an unknown product: `skip`, nothing changes.
+ * - Free trial in progress: `active` with TRIAL_CREDITS total, not the full
+ *   monthly allowance. One-time purchase: `skip`.
+ * - Paid recurring plan with an unknown product id: retained at Business
+ *   level so existing subscribers are never locked out.
  */
 export function subscriptionState(
   input: { isFree?: boolean | null; billing?: InstanceBilling | null },
@@ -177,11 +191,25 @@ export function subscriptionState(
   if (input.isFree === true || !billing || !productId) return { kind: 'none' };
   const cycle = billing.billingCycle?.trim().toUpperCase() ?? '';
   if (!RECURRING.has(cycle)) return { kind: 'skip', reason: `billing cycle ${cycle || 'unknown'} is not a subscription` };
-  if (billing.freeTrialInfo?.status === 'IN_PROGRESS') return { kind: 'skip', reason: 'free trial in progress' };
-  const plan = planByProductId(productId, env);
-  if (!plan) return { kind: 'skip', reason: `no credit plan is configured for product ${productId}` };
+  const trial = billing.freeTrialInfo?.status === 'IN_PROGRESS';
+  const plan = planByProductId(productId, env) ?? CREDIT_PLANS[CREDIT_PLANS.length - 1];
   const started = toMillis(billing.timeStamp);
   if (started === undefined) return { kind: 'skip', reason: 'the plan has no purchase time' };
+  if (trial) {
+    return {
+      kind: 'active',
+      plan,
+      productId,
+      cycleKey: `trial.${productId}.${started}`,
+      periodStart: new Date(started).toISOString(),
+      periodEnd: new Date(started + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      autoRenewing: typeof billing.autoRenewing === 'boolean' ? billing.autoRenewing : null,
+      invoiceId: billing.invoiceId?.trim() || null,
+      billingCycle: cycle,
+      trial: true,
+      credits: TRIAL_CREDITS,
+    };
+  }
   const current = monthlyCycle(started, nowMs);
   return {
     kind: 'active',
@@ -193,5 +221,7 @@ export function subscriptionState(
     autoRenewing: typeof billing.autoRenewing === 'boolean' ? billing.autoRenewing : null,
     invoiceId: billing.invoiceId?.trim() || null,
     billingCycle: cycle,
+    trial: false,
+    credits: plan.credits,
   };
 }

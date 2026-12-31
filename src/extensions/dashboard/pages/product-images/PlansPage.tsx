@@ -25,8 +25,8 @@ function planSummary(catalog: BillingCatalog): { title: string; lines: string[] 
   }
   const plan = catalog.currentPlan;
   if (!plan) {
-    lines.push('You are on Basic (free): 5 credits once per site. Choose a monthly plan for more credits.');
-    return { title: 'Basic (free)', lines };
+    lines.push('No plan yet. Every plan starts with a 7-day free trial with 5 credits total.');
+    return { title: 'No plan', lines };
   }
   const end = formatDate(sub?.periodEnd);
   const renewing = (plan.autoRenewing ?? sub?.autoRenewing) !== false;
@@ -40,7 +40,7 @@ function planSummary(catalog: BillingCatalog): { title: string; lines: string[] 
     lines.push('Auto-renewal is off. Your plan stays active until the paid month ends.');
   }
   if (plan.credits === null) lines.push(`Plan ${plan.productId} is not set up in this app yet. Contact support.`);
-  return { title: `${plan.name} plan`, lines };
+  return { title: catalog.trial ? `${plan.name} plan (free trial, 5 credits total)` : `${plan.name} plan`, lines };
 }
 
 export const PlansPage = () => {
@@ -79,7 +79,7 @@ export const PlansPage = () => {
     <Page>
       <Page.Header
         title="Plans & credits"
-        subtitle="Monthly plans billed by Wix. Credits refill every billing month."
+        subtitle="Paid plans billed by Wix, 7-day free trial with 5 credits. Credits refill every billing month."
         showBackButton
         onBackClicked={() => navigateToCollectionPage({ path: '/' })}
         actionsBar={
@@ -106,7 +106,7 @@ export const PlansPage = () => {
                     <Text key={line}>{line}</Text>
                   ))}
                   <Text size="small" secondary>
-                    Free credits and credits from earlier one-time packs never expire. To cancel, turn off auto-renewal in
+                    Credits from earlier one-time packs never expire. To cancel, turn off auto-renewal in
                     your Wix account under Billing &amp; Payments. You keep the plan until the paid month ends.
                   </Text>
                   <Box>
@@ -121,13 +121,17 @@ export const PlansPage = () => {
               const current = plan.key === currentKey;
               return (
                 <Card key={plan.key}>
-                  <Card.Header title={plan.name} subtitle={plan.priceLabel} />
+                  <Card.Header title={plan.name} subtitle={`${plan.priceLabel} or ${plan.yearlyLabel}`} />
                   <Card.Divider />
                   <Card.Content>
                     <Box direction="vertical" gap="SP2">
-                      {plan.benefits.map((benefit) => (
-                        <Text key={benefit} size="small">{benefit}</Text>
-                      ))}
+                      <div style={{ width: 'fit-content', maxWidth: 640, margin: '0 auto' }}>
+                        {plan.benefits.map((benefit) => (
+                          <div key={benefit} style={{ textAlign: 'left', fontSize: 14, lineHeight: 1.6 }}>
+                            ✓ {benefit}
+                          </div>
+                        ))}
+                      </div>
                       <Box>
                         <Button
                           priority={current ? 'secondary' : 'primary'}

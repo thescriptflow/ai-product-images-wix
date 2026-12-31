@@ -61,7 +61,7 @@ export async function syncSiteSubscription(input: {
     {
       active: true,
       plan: state.productId,
-      credits: state.plan.credits,
+      credits: state.credits,
       cycleKey: state.cycleKey,
       periodStart: state.periodStart,
       periodEnd: state.periodEnd,

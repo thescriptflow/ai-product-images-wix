@@ -1,10 +1,11 @@
 import { httpClient } from '@wix/essentials';
 
 export interface CreditPlanOffer {
-  key: '20' | '60' | '150';
+  key: 'starter' | 'pro' | 'business';
   credits: number;
   name: string;
   priceLabel: string;
+  yearlyLabel: string;
   benefits: string[];
   productId: string;
 }
@@ -31,6 +32,9 @@ export interface BillingCatalog {
   currentPlan: CurrentPlan | null;
   plans: CreditPlanOffer[];
   upgradeUrl: string | null;
+  instanceId: string | null;
+  planRequired: boolean;
+  trial: boolean;
 }
 
 function endpointUrl(): string {

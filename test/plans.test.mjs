@@ -14,21 +14,21 @@ const iso = (ms) => new Date(ms).toISOString();
 
 test('plans default to the Dev Center product ids', () => {
   const offers = planOffers({});
-  assert.deepEqual(offers.map((offer) => [offer.productId, offer.credits, offer.priceLabel]), [
-    ['20-credits', 20, '$9.99/month'],
-    ['60-credits', 60, '$24.99/month'],
-    ['150-credits', 150, '$49.99/month'],
+  assert.deepEqual(offers.map((offer) => [offer.productId, offer.name, offer.credits, offer.priceLabel, offer.yearlyLabel]), [
+    ['20-credits', 'Starter', 40, '$4.49/month', '$45.80/year (15% off)'],
+    ['60-credits', 'Pro', 100, '$9.49/month', '$96.80/year (15% off)'],
+    ['150-credits', 'Business', 240, '$19.49/month', '$198.80/year (15% off)'],
   ]);
-  assert.equal(planByProductId('60-credits', {})?.credits, 60);
+  assert.equal(planByProductId('60-credits', {})?.credits, 100);
   assert.equal(planByProductId('basic', {}), undefined);
 });
 
 test('env product ids override the defaults, new names first', () => {
   const env = { PLAN_20_PRODUCT_ID: 'monthly-20', CREDIT_PACK_20_PRODUCT_ID: 'old-20', CREDIT_PACK_60_PRODUCT_ID: 'old-60' };
-  assert.equal(planByProductId('monthly-20', env)?.credits, 20);
-  assert.equal(planByProductId('old-60', env)?.credits, 60);
+  assert.equal(planByProductId('monthly-20', env)?.credits, 40);
+  assert.equal(planByProductId('old-60', env)?.credits, 100);
   assert.equal(planByProductId('20-credits', env), undefined);
-  assert.equal(planByProductId('150-credits', { PLAN_150_PRODUCT_ID: 'bad id' })?.credits, 150);
+  assert.equal(planByProductId('150-credits', { PLAN_150_PRODUCT_ID: 'bad id' })?.credits, 240);
 });
 
 test('month math clamps to the end of shorter months', () => {
@@ -61,7 +61,9 @@ test('a monthly plan becomes an active cycle with a stable key', () => {
   };
   const state = subscriptionState({ isFree: false, billing }, now, {});
   assert.equal(state.kind, 'active');
-  assert.equal(state.plan.credits, 60);
+  assert.equal(state.plan.credits, 100);
+  assert.equal(state.credits, 100);
+  assert.equal(state.trial, false);
   assert.equal(state.cycleKey, `60-credits.${Date.UTC(2026, 0, 15, 12)}.2`);
   assert.equal(state.periodStart, '2026-03-15T12:00:00.000Z');
   assert.equal(state.periodEnd, '2026-04-15T12:00:00.000Z');
@@ -81,22 +83,32 @@ test('yearly plans still refill every month', () => {
   assert.equal(state.cycleKey.endsWith('.5'), true);
 });
 
-test('free sites, trials, one-time packs and unknown plans do not grant', () => {
+test('trial grants 5 credits total, not the full monthly allowance', () => {
+  const now = Date.UTC(2026, 2, 20);
+  const state = subscriptionState({
+    isFree: false,
+    billing: { packageName: '150-credits', billingCycle: 'MONTHLY', timeStamp: '2026-03-18T00:00:00Z', freeTrialInfo: { status: 'IN_PROGRESS' } },
+  }, now, {});
+  assert.equal(state.kind, 'active');
+  assert.equal(state.trial, true);
+  assert.equal(state.credits, 5);
+  assert.equal(state.cycleKey, `trial.150-credits.${Date.UTC(2026, 2, 18)}`);
+});
+
+test('free sites and one-time packs do not grant; unknown paid plans retain Business', () => {
   const now = Date.UTC(2026, 2, 20);
   assert.deepEqual(subscriptionState({ isFree: true, billing: null }, now, {}), { kind: 'none' });
   assert.deepEqual(subscriptionState({ isFree: false, billing: { packageName: '' } }, now, {}), { kind: 'none' });
   assert.equal(subscriptionState({
     isFree: false,
-    billing: { packageName: '20-credits', billingCycle: 'MONTHLY', timeStamp: '2026-01-01T00:00:00Z', freeTrialInfo: { status: 'IN_PROGRESS' } },
-  }, now, {}).kind, 'skip');
-  assert.equal(subscriptionState({
-    isFree: false,
     billing: { packageName: '20-credits', billingCycle: 'ONE_TIME', timeStamp: '2026-01-01T00:00:00Z' },
   }, now, {}).kind, 'skip');
-  assert.equal(subscriptionState({
+  const unknown = subscriptionState({
     isFree: false,
     billing: { packageName: 'mystery', billingCycle: 'MONTHLY', timeStamp: '2026-01-01T00:00:00Z' },
-  }, now, {}).kind, 'skip');
+  }, now, {});
+  assert.equal(unknown.kind, 'active');
+  assert.equal(unknown.credits, 240);
   assert.equal(subscriptionState({
     isFree: false,
     billing: { packageName: '20-credits', billingCycle: 'MONTHLY' },

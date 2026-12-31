@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro';
 import { auth } from '@wix/essentials';
 import { isImageAction } from '../../image-processing/contract';
-import { getCredits, processImage, processingErrorStatus, type ServerProcessRequest } from '../../image-processing/service';
+import { getCredits, processImage, processingErrorStatus, readEnv, type ServerProcessRequest } from '../../image-processing/service';
+import { siteFromInstance } from '../../billing/purchases';
+import { subscriptionState } from '../../billing/plans';
 
 type CheckResult = { ok: true; siteId: string } | { ok: false; reason: string };
 
@@ -49,6 +51,18 @@ export const POST: APIRoute = async ({ request }) => {
   const check = await checkCaller();
   if (!check.ok) return unauthorized(check.reason);
   try {
+    // Plan gate: no paid plan and no trial, no image work (402).
+    const installed = await siteFromInstance();
+    if (installed.siteId && installed.siteId !== check.siteId) {
+      return Response.json({ error: 'Unauthorized. Site mismatch.' }, { status: 401 });
+    }
+    const state = subscriptionState({ isFree: installed.isFree, billing: installed.billing }, Date.now(), readEnv());
+    if (state.kind !== 'active') {
+      return Response.json(
+        { error: 'Choose a plan to continue. Every plan starts with a 7-day free trial with 5 credits.' },
+        { status: 402 },
+      );
+    }
     const body: unknown = await request.json();
     const parsed = parseRequest(body);
     if (!parsed.ok) {

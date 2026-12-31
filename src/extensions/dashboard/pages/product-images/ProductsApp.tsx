@@ -5,9 +5,11 @@ import { PatternsReactRoute, PatternsReactRouter } from '@wix/patterns/router';
 import { PlansPage } from './PlansPage';
 import { ProductsCollectionPage } from './ProductsCollectionPage';
 import { ProductEntityPage } from './ProductEntityPage';
+import { OnboardingGate } from './OnboardingGate';
 
 export const ProductsApp = withDashboard(() => (
   <WixPatternsProvider>
+    <OnboardingGate>
     <PatternsReactRouter>
       <PatternsReactRoute
         type="collection"
@@ -25,5 +27,6 @@ export const ProductsApp = withDashboard(() => (
         element={<ProductEntityPage />}
       />
     </PatternsReactRouter>
+    </OnboardingGate>
   </WixPatternsProvider>
 ));
