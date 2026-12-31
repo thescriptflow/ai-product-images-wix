@@ -1,5 +1,5 @@
 import { httpClient } from '@wix/essentials';
-import { planOffers } from '../../../billing/plans';
+import { planOffers } from '../../../../billing/plans';
 
 export interface CreditPlanOffer {
   key: 'starter' | 'pro' | 'business';
